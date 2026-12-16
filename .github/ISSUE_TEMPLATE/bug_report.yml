@@ -1,0 +1,40 @@
+name: Bug report
+description: Report a reproducible defect in AI Control Bridge.
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Do not include passwords, private screen contents, or personal data. Never attach a recording of a sensitive desktop session."
+  - type: input
+    id: version
+    attributes:
+      label: AI Control Bridge version
+      placeholder: 0.3.0a1
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Windows build, Python version, MCP SDK version, and MCP host.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Prefer dry-run or a harmless test window.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior and logs
+    validations:
+      required: true

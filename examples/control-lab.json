@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "steps": [
+    {"action": "hold_keys", "keys": ["W", "SHIFT"], "duration": 2},
+    {"action": "move_mouse_relative", "dx": 100, "dy": 40},
+    {"action": "wait", "duration": 0.2}
+  ]
+}

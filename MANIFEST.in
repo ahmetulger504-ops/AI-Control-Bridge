@@ -1,0 +1,7 @@
+include CHANGELOG.md CODE_OF_CONDUCT.md CONTRIBUTING.md LICENSE README.md README.tr.md ROADMAP.md SECURITY.md
+include mcp_server.py
+recursive-include docs *.md *.png
+recursive-include examples *.py *.json
+recursive-include scripts *.py *.sh
+recursive-include tests *.py
+global-exclude *.py[cod] .coverage .env

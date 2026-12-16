@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install project and development tools
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Run tests with coverage
+        run: python -m pytest --cov=aicontrolbridge --cov-report=term-missing --cov-fail-under=80
+      - name: Exercise Tk UI on virtual Linux display
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a python -c "import tkinter as t; r = t.Tk(); r.destroy()"
+          xvfb-run -a python -m pytest tests/test_dashboard_gui.py
+      - name: Capture actual Control Lab window
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xdotool imagemagick
+          xvfb-run -a ./scripts/capture_control_lab.sh control-lab.png
+      - name: Upload Control Lab screenshot
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v6
+        with:
+          name: control-lab-screenshot
+          path: control-lab.png
+          if-no-files-found: error
+      - name: Lint
+        run: ruff check .
+
+  build:
+    name: Build source and wheel distributions
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install build tooling
+        run: python -m pip install --upgrade pip build
+      - name: Build distributions
+        run: python -m build
+      - name: Verify wheel and real dry-run MCP in a fresh environment
+        run: |
+          python -m venv "${RUNNER_TEMP}/aicb-wheel"
+          "${RUNNER_TEMP}/aicb-wheel/bin/python" -m pip install dist/*.whl
+          "${RUNNER_TEMP}/aicb-wheel/bin/python" -m pip check
+          "${RUNNER_TEMP}/aicb-wheel/bin/aicb" version
+          cp scripts/check_installed_mcp.py "${RUNNER_TEMP}/aicb-mcp-smoke.py"
+          cd "${RUNNER_TEMP}"
+          "${RUNNER_TEMP}/aicb-wheel/bin/python" aicb-mcp-smoke.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: python-distributions
+          path: dist/*

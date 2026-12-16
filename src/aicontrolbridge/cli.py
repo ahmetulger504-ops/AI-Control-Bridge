@@ -1,0 +1,110 @@
+"""Command-line utilities for AI Control Bridge."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.metadata
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+
+from aicontrolbridge import __version__
+from aicontrolbridge.keys import supported_keys
+
+
+def _mcp_version() -> str:
+    try:
+        return importlib.metadata.version("mcp")
+    except importlib.metadata.PackageNotFoundError:
+        return "not installed"
+
+
+def _doctor() -> None:
+    print(f"AI Control Bridge: {__version__}")
+    print(f"Python: {sys.version.split()[0]}")
+    print(f"Platform: {sys.platform}")
+    print(f"MCP SDK: {_mcp_version()}")
+    print(f"Supported key names: {len(supported_keys())}")
+    if os.name == "nt":
+        print("Windows input backend: supported (runtime initialization not yet tested here)")
+    else:
+        print("Windows input backend: unavailable on this platform")
+        print("Use --dry-run for a non-invasive MCP wiring check.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="aicb", description="AI Control Bridge utilities")
+    parser.add_argument(
+        "command",
+        nargs="?",
+        choices=(
+            "version", "doctor", "keys", "serve", "dashboard", "preview", "replay", "diagnostics",
+        ),
+        default="doctor",
+    )
+    parser.add_argument("--plan", type=Path, help="Local JSON plan for preview or replay.")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Record requested input without controlling the real desktop (serve only).",
+    )
+    parser.add_argument(
+        "--max-hold-seconds",
+        type=float,
+        default=30.0,
+        help="Maximum lifetime of any held input (0.1 to 30 seconds).",
+    )
+    args = parser.parse_args()
+
+    if args.command == "version":
+        print(__version__)
+        return
+    if args.command == "keys":
+        print("\n".join(supported_keys()))
+        return
+    if args.command == "doctor":
+        _doctor()
+        return
+    if args.command == "diagnostics":
+        # Intentionally omit hostnames, account data, paths, screen layout and input history.
+        print(json.dumps({"version": __version__, "python": sys.version.split()[0],
+                          "platform": sys.platform, "mcp_sdk": _mcp_version(),
+                          "tkinter_available": importlib.util.find_spec("tkinter") is not None,
+                          "windows_backend_supported": os.name == "nt",
+                          "live_input_tested": False}, indent=2))
+        return
+    if args.command == "dashboard":
+        from aicontrolbridge.dashboard import launch_dashboard
+
+        launch_dashboard()
+        return
+    if args.command in {"preview", "replay"}:
+        from aicontrolbridge.backends.recording import RecordingBackend
+        from aicontrolbridge.controller import InputController
+        from aicontrolbridge.plans import load_plan
+
+        if args.plan is None:
+            parser.error("--plan is required for preview and replay.")
+        try:
+            backend = RecordingBackend()
+            with InputController(backend, max_hold_seconds=args.max_hold_seconds) as ctl:
+                steps = load_plan(args.plan)
+                output = ctl.preview_sequence(steps)
+                if args.command == "replay":
+                    result = ctl.run_sequence(steps)
+                    output = {"ok": True, "mode": "dry-run", "steps_completed":
+                              result["steps_completed"], "trace": backend.trace_summary()}
+            print(json.dumps(output, indent=2))
+        except (ValueError, OSError, RuntimeError) as exc:
+            parser.error(f"Plan rejected: {type(exc).__name__}")
+        return
+    if args.command == "serve":
+        from aicontrolbridge.server import main as serve
+
+        serve(dry_run=args.dry_run, max_hold_seconds=args.max_hold_seconds)
+
+
+if __name__ == "__main__":
+    main()

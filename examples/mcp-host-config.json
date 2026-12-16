@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ai-control-bridge": {
+      "command": "C:\\path\\to\\ai-control-bridge\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "aicontrolbridge"],
+      "cwd": "C:\\path\\to\\ai-control-bridge"
+    }
+  }
+}

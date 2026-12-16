@@ -1,0 +1,7 @@
+[
+  {"action": "key_down", "key": "W"},
+  {"action": "move_mouse_relative", "dx": 120, "dy": -20},
+  {"action": "wait", "duration": 1.5},
+  {"action": "scroll_mouse", "delta_y": 120},
+  {"action": "key_up", "key": "W"}
+]
