@@ -47,7 +47,7 @@ jobs:
           xvfb-run -a ./scripts/capture_control_lab.sh control-lab.png
       - name: Upload Control Lab screenshot
         if: runner.os == 'Linux' && matrix.python-version == '3.12'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: control-lab-screenshot
           path: control-lab.png
@@ -81,7 +81,7 @@ jobs:
           cp scripts/check_installed_mcp.py "${RUNNER_TEMP}/aicb-mcp-smoke.py"
           cd "${RUNNER_TEMP}"
           "${RUNNER_TEMP}/aicb-wheel/bin/python" aicb-mcp-smoke.py
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: python-distributions
           path: dist/*
