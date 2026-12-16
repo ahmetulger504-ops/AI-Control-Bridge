@@ -12,6 +12,7 @@ Run `aicb dashboard` for a standalone, **simulation-only** desktop UI with plan 
 
 ```powershell
 aicb preview --plan examples/control-lab.json
+aicb preview --plan examples/control-lab.json --format text
 aicb replay --plan examples/control-lab.json
 aicb diagnostics
 ```

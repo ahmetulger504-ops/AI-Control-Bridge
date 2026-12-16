@@ -31,6 +31,17 @@ def test_dashboard_widgets_preview_stop_resume(monkeypatch):
             buttons['Preview'].invoke()
             assert any('Validated 3 steps' in w.cget('text') for w in widgets
                        if w.winfo_class() == 'TLabel')
+            review = next(w for w in widgets
+                          if w.winfo_class() == 'Text' and str(w.cget('state')) == 'disabled')
+            assert 'Hold keys (2 keys, 2 s)' in review.get('1.0', 'end-1c')
+            assert 'SHIFT' not in review.get('1.0', 'end-1c')
+            editor = next(w for w in widgets
+                          if w.winfo_class() == 'Text' and str(w.cget('state')) == 'normal')
+            editor.insert('end', '\n')
+            root.update()
+            assert 'Plan changed' in review.get('1.0', 'end-1c')
+            buttons['Preview'].invoke()
+            assert 'Hold keys (2 keys, 2 s)' in review.get('1.0', 'end-1c')
             buttons['Run simulation'].invoke()
             deadline = time.monotonic() + 1
             while time.monotonic() < deadline:

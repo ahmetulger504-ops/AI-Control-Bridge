@@ -9,6 +9,7 @@ from typing import Any
 
 from aicontrolbridge.backends.recording import RecordingBackend
 from aicontrolbridge.controller import InputController
+from aicontrolbridge.plan_review import format_plan_review
 from aicontrolbridge.plans import load_plan, parse_plan, save_plan, serialize_plan
 
 DEMO = {"schema_version": 1, "steps": [
@@ -33,6 +34,12 @@ class LabSession:
 
     def preview(self, source: str) -> dict[str, Any]:
         return self.controller.preview_sequence(parse_plan(source))
+
+    def review(self, source: str) -> tuple[dict[str, Any], str]:
+        """Validate once and produce the same redacted review as the CLI."""
+        steps = parse_plan(source)
+        report = self.controller.preview_sequence(steps)
+        return report, format_plan_review(report, steps)
 
     def start(self, source: str) -> None:
         if self.busy:
@@ -94,6 +101,14 @@ def launch_dashboard() -> None:
     ttk.Label(right, text='Live simulation status').pack(anchor='w')
     status = tk.StringVar(value='Ready')
     ttk.Label(right, textvariable=status, justify='left', wraplength=350).pack(anchor='w', pady=8)
+    ttk.Label(right, text='Safe plan preview').pack(anchor='w')
+    review_panel = ttk.Frame(right)
+    review_panel.pack(fill='x', pady=(2, 8))
+    review_output = tk.Text(review_panel, wrap='word', height=8, width=36, state='disabled')
+    review_scroll = ttk.Scrollbar(review_panel, orient='vertical', command=review_output.yview)
+    review_output.configure(yscrollcommand=review_scroll.set)
+    review_scroll.pack(side='right', fill='y')
+    review_output.pack(side='left', fill='both', expand=True)
     ttk.Label(right, text='Synthetic events (last 20)').pack(anchor='w')
     trace = tk.Listbox(right, height=10, font='TkFixedFont')
     trace.pack(fill='both', expand=True)
@@ -112,8 +127,27 @@ def launch_dashboard() -> None:
             # Do not echo arbitrary plan contents in dialogs or application logs.
             messagebox.showerror('Control Lab', f'Action rejected: {type(exc).__name__}')
 
+    def show_review(message: str) -> None:
+        review_output.configure(state='normal')
+        review_output.delete('1.0', 'end')
+        review_output.insert('1.0', message)
+        review_output.configure(state='disabled')
+        review_output.yview_moveto(0)
+
+    show_review('Select Preview to review the current plan. No input is sent.')
+    editor.edit_modified(False)
+
+    def invalidate_review(_event: tk.Event) -> None:
+        if editor.edit_modified():
+            editor.edit_modified(False)
+            show_review('Plan changed. Select Preview again.')
+
+    editor.bind('<<Modified>>', invalidate_review)
+
     def preview() -> None:
-        report = lab.preview(source())
+        show_review('No review available for this plan.')
+        report, summary = lab.review(source())
+        show_review(summary)
         notice.set(f"Validated {report['step_count']} steps; estimated "
                    f"{report['estimated_seconds']}s. No input sent.")
 

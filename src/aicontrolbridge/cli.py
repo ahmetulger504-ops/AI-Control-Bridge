@@ -46,6 +46,10 @@ def main() -> None:
     )
     parser.add_argument("--plan", type=Path, help="Local JSON plan for preview or replay.")
     parser.add_argument(
+        "--format", choices=("json", "text"), default=None,
+        help="Preview output: json (default) or a redacted human-readable text summary.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Record requested input without controlling the real desktop (serve only).",
@@ -57,6 +61,8 @@ def main() -> None:
         help="Maximum lifetime of any held input (0.1 to 30 seconds).",
     )
     args = parser.parse_args()
+    if args.format is not None and args.command != "preview":
+        parser.error("--format is only available for preview.")
 
     if args.command == "version":
         print(__version__)
@@ -83,6 +89,7 @@ def main() -> None:
     if args.command in {"preview", "replay"}:
         from aicontrolbridge.backends.recording import RecordingBackend
         from aicontrolbridge.controller import InputController
+        from aicontrolbridge.plan_review import format_plan_review
         from aicontrolbridge.plans import load_plan
 
         if args.plan is None:
@@ -96,7 +103,10 @@ def main() -> None:
                     result = ctl.run_sequence(steps)
                     output = {"ok": True, "mode": "dry-run", "steps_completed":
                               result["steps_completed"], "trace": backend.trace_summary()}
-            print(json.dumps(output, indent=2))
+            if args.format == "text":
+                print(format_plan_review(output, steps))
+            else:
+                print(json.dumps(output, indent=2))
         except (ValueError, OSError, RuntimeError) as exc:
             parser.error(f"Plan rejected: {type(exc).__name__}")
         return

@@ -15,7 +15,7 @@ The core, plans and lab use the Python standard library. A Python build with Tk 
 
 - Open: load a local versioned JSON plan, validate before displaying it.
 - Save new: save a plan only to a new filename, never overwrite an existing file.
-- Preview: validate all steps and estimate timed duration without emitting input.
+- Preview: validate all steps without sending input. The read-only review panel lists actions, timings and review warnings. Editing the plan clears the previous review.
 - Run simulation: simulate the edited plan on a worker thread.
 - STOP / LOCK (or Escape while the window has focus): release tracked simulated input and reject new input until Resume.
 - Resume: re-arm only after cancellation completes and all tracked input is released.
@@ -29,11 +29,13 @@ Do not enter sensitive key sequences. While text entry fields are rejected in sa
 
 ```powershell
 aicb preview --plan examples/control-lab.json
+aicb preview --plan examples/control-lab.json --format text
 aicb replay --plan examples/control-lab.json
 aicb diagnostics
 ```
 
-Preview and replay always use an isolated recording backend (1920x1080 default virtual desktop).
+Preview and replay always use an isolated recording backend (1920×1080 default virtual desktop).
+Preview prints JSON by default; `--format text` lists plain-language action names, durations and counts without exposing key names, pointer coordinates or file paths. It does not execute the plan. The text review identifies repeated explicit presses, releases with no previous matching press, and presses left to sequence cleanup. These are structural warnings, not evidence of the real keyboard/mouse state. The JSON output and MCP preview shape are unchanged.
 The estimate is not a hard runtime guarantee; desktop state can change. A valid plan is not user authorization to run it against a real application.
 Diagnostics reports package version, Python version, platform, dependency availability and whether Windows is supported; it does not include hostnames, account information, file paths or input histories. It does not certify real Windows tests.
 

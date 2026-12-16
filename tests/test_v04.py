@@ -210,3 +210,36 @@ def test_diagnostics_excludes_personal_details(monkeypatch, capsys):
     assert set(data) == {'version', 'python', 'platform', 'mcp_sdk', 'tkinter_available',
                          'windows_backend_supported', 'live_input_tested'}
     assert data['live_input_tested'] is False
+
+
+def test_lab_review_reports_lock_and_actions_without_recording_inputs():
+    lab = LabSession()
+    try:
+        lab.stop()
+        before = lab.backend.snapshot()
+        report, review = lab.review(plan([
+            {"action": "mouse_down"},
+            {"action": "mouse_up", "button": " LEFT "},
+            {"action": "move_mouse", "x": 320, "y": 189},
+        ]))
+        assert report["paused"]
+        assert "Input is locked" in review
+        assert "3. Move the pointer" in review
+        assert "Review warnings" not in review
+        assert "LEFT" not in review and "320" not in review and "189" not in review
+        assert lab.backend.snapshot() == before
+    finally:
+        lab.close()
+
+
+def test_invalid_lab_review_cannot_generate_events():
+    lab = LabSession()
+    try:
+        with pytest.raises(ValueError):
+            lab.review(plan([
+                {"action": "key_down", "key": "F24"},
+                {"action": "move_mouse", "x": 999999, "y": 0},
+            ]))
+        assert not lab.backend.snapshot()
+    finally:
+        lab.close()
