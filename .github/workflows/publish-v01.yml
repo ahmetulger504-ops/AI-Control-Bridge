@@ -1,0 +1,67 @@
+name: Publish v0.1 alpha
+on:
+  push:
+    branches: ["release/v0.1-publish"]
+    paths: [".github/workflows/publish-v01.yml"]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'ahmetulger504-ops/AI-Control-Bridge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      TARGET: 366674598dc0b0a63ada2ab6fec2a768112f8cd7
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 366674598dc0b0a63ada2ab6fec2a768112f8cd7
+          persist-credentials: false
+      - name: Require passing CI on the exact target
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          for attempt in {1..42}; do
+            result="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$TARGET" --jq '.workflow_runs[0] | [.id,.head_sha,.status,.conclusion] | @tsv')"
+            read -r run sha status conclusion <<< "$result" || true
+            if [[ "$sha" == "$TARGET" && "$status" == "completed" ]]; then
+              if [[ "$conclusion" != "success" ]]; then echo "Exact commit CI did not pass."; exit 1; fi
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "Exact commit CI did not finish in time."
+          exit 1
+      - name: Package and publish verified pre-release
+        shell: bash
+        env:
+          VERIFIED_RUN: ${{ steps.gate.outputs.run }}
+        run: |
+          set -euo pipefail
+          remote_main="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          test "$remote_main" = "$TARGET"
+          if gh release view v0.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists. Nothing overwritten."
+            exit 1
+          fi
+          assets="$(mktemp -d)"
+          gh run download "$VERIFIED_RUN" --repo "$GITHUB_REPOSITORY" --name python-distributions --dir "$assets"
+          wheel="$assets/ai_control_bridge-0.1.0a1-py3-none-any.whl"
+          test -s "$wheel"
+          git archive --format=zip --prefix=AI-Control-Bridge/ -o "$assets/AI-Control-Bridge-v0.1-source.zip" "$TARGET"
+          ( cd "$assets"; sha256sum AI-Control-Bridge-v0.1-source.zip ai_control_bridge-0.1.0a1-py3-none-any.whl > SHA256SUMS.txt; sha256sum --check SHA256SUMS.txt )
+          notes="$assets/RELEASE_NOTES.md"
+          cp docs/RELEASE_NOTES_V0.1.md "$notes"
+          printf '\n## Verified GitHub CI\n\n- Commit: `%s`\n- Windows/Linux matrix and packaged wheel checks: https://github.com/%s/actions/runs/%s\n' "$TARGET" "$GITHUB_REPOSITORY" "$VERIFIED_RUN" >> "$notes"
+          mkdir "$assets/verification"
+          gh release create v0.1 "$assets/AI-Control-Bridge-v0.1-source.zip" "$wheel" "$assets/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --title "AI Control Bridge v0.1 Alpha" --target "$TARGET" --prerelease --latest=false --notes-file "$notes"
+          gh release view v0.1 --repo "$GITHUB_REPOSITORY" --json isPrerelease,isDraft,url,tagName --jq 'select(.isPrerelease and (.isDraft | not) and .tagName == "v0.1") | .url' | grep -F '/releases/tag/v0.1'
+          tagged="$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.1" --jq '.sha')"
+          test "$tagged" = "$TARGET"
+          gh release download v0.1 --repo "$GITHUB_REPOSITORY" --pattern '*source.zip' --pattern '*.whl' --pattern 'SHA256SUMS.txt' --dir "$assets/verification"
+          ( cd "$assets/verification"; sha256sum --check SHA256SUMS.txt )
