@@ -6,6 +6,26 @@ AI Control Bridge gives MCP-capable agents a bounded, auditable way to control k
 
 > **Version:** `v0.1` (`0.1.0a1` wheel) · **Status:** early alpha · **Real input:** Windows 10/11 · **Transport:** local MCP stdio
 
+## Windows installer (x64)
+
+For a release that includes `AI-Control-Bridge-Windows-x64-Setup.exe`, download
+it and its SHA-256 file from that release. The installer does not require
+Python, PowerShell, administrator access, or a public endpoint.
+
+1. Run setup, then choose **Start → AI Control Bridge → Connect to Codex**.
+2. Choose **Connect to Codex (simulation)** and restart the local Codex app.
+3. Ask Codex to run `get_status` on `ai-control-bridge-windows`; the backend
+   should be `RecordingBackend`. A simulated hold does not send Windows input.
+4. For a real-key test in a non-sensitive window, reopen **Connect to Codex**,
+   select the real-key approval option, then restart Codex. Each server start
+   asks for local approval. No or an unavailable prompt means simulation.
+   The Codex entry exposes timed holds and emergency controls, and each hold
+   is capped at ten seconds. Game compatibility is not guaranteed.
+
+The alpha installer is unsigned. Do not bypass OS or organization security
+restrictions. The setup only manages its named Codex MCP entry; remove it
+through **Connect to Codex → Remove this Codex connection** before uninstalling.
+
 ## Control Lab (simulation only)
 
 Run `aicb dashboard` for a standalone, **simulation-only** desktop UI with plan editing, preview, replay, current held keys, bounded history, and STOP/LOCK + Resume. It does not monitor a separate MCP server and cannot emit real Windows input. You can use it without MCP by installing the local package with `--no-deps`.

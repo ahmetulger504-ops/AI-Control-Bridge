@@ -1,0 +1,182 @@
+"""Opt-in setup for the standalone Windows Codex integration."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import time
+import tomllib
+from pathlib import Path
+from typing import Any
+
+_NAME = "ai-control-bridge-windows"
+_START = "# BEGIN AI Control Bridge Windows setup"
+_END = "# END AI Control Bridge Windows setup"
+_TOOLS = ["get_status", "get_capabilities", "hold_key", "hold_keys", "emergency_stop",
+          "pause_input"]
+
+
+def _entry(exe: Path, real: bool) -> dict[str, Any]:
+    args = ["serve", "--max-hold-seconds", "10"]
+    args.append("--confirm-real" if real else "--dry-run")
+    return {
+        "command": exe.as_posix(),
+        "args": args,
+        "cwd": exe.parent.as_posix(),
+        "enabled_tools": _TOOLS,
+        "startup_timeout_sec": 90 if real else 20,
+        "tool_timeout_sec": 20,
+    }
+
+
+def update_config(original: bytes, exe: Path, mode: str) -> bytes:
+    """Edit only a marked entry previously created by this installer."""
+    if mode not in {"simulate", "real", "remove"}:
+        raise ValueError("Invalid setup mode.")
+    current = tomllib.loads(original.decode("utf-8-sig"))
+    lines = original.splitlines(keepends=True)
+    starts = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == _START.encode()]
+    ends = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == _END.encode()]
+    if starts or ends:
+        if len(starts) != 1 or len(ends) != 1 or starts[0] >= ends[0]:
+            raise ValueError("The installer markers in Codex settings are inconsistent.")
+        section = b"".join(lines[starts[0] + 1:ends[0]])
+        section_parsed = tomllib.loads(section.decode("utf-8"))
+        existing = current.get("mcp_servers", {}).get(_NAME)
+        if section_parsed != {"mcp_servers": {_NAME: existing}} or existing not in (
+            _entry(exe, False), _entry(exe, True)
+        ):
+            raise ValueError("The existing entry was edited; no Codex settings were changed.")
+        base = b"".join(lines[:starts[0]] + lines[ends[0] + 1:])
+    else:
+        if _NAME in current.get("mcp_servers", {}):
+            raise ValueError("Codex already has a different server with this name.")
+        base = original
+    if mode == "remove":
+        result = base
+        replacement = None
+    else:
+        replacement = _entry(exe, mode == "real")
+        block = [_START, f"[mcp_servers.{_NAME}]"]
+        block.extend(f"{key} = {json.dumps(value, ensure_ascii=False)}"
+                     for key, value in replacement.items())
+        block.append(_END)
+        prefix = b"" if not base or base.endswith(b"\n") else b"\n"
+        result = base + prefix + ("\n".join(block) + "\n").encode("utf-8")
+    parsed = tomllib.loads(result.decode("utf-8-sig"))
+    expected = current.copy()
+    servers = expected.pop("mcp_servers", {}).copy()
+    servers.pop(_NAME, None)
+    if replacement is not None:
+        servers[_NAME] = replacement
+    if servers:
+        expected["mcp_servers"] = servers
+    if parsed.get("mcp_servers") == {} and "mcp_servers" not in expected:
+        parsed.pop("mcp_servers")
+    if parsed != expected:
+        raise ValueError("The update would affect unrelated Codex settings.")
+    return result
+
+
+def save_config(path: Path, exe: Path, mode: str) -> bool:
+    """Write a backup and replace settings atomically without discarding concurrent edits."""
+    original = path.read_bytes() if path.exists() else None
+    if original is not None and len(original) > 1_048_576:
+        raise ValueError("Codex settings exceed the installer's 1 MiB limit.")
+    result = update_config(original or b"", exe, mode)
+    if result == (original or b""):
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if original is not None:
+        backup = path.with_name(f"config.toml.bridge-backup-{time.time_ns()}")
+        with backup.open("xb") as file:
+            file.write(original)
+    fd, name = tempfile.mkstemp(prefix=".bridge-", dir=path.parent)
+    temp = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as file:
+            file.write(result)
+            file.flush()
+            os.fsync(file.fileno())
+        if (path.read_bytes() if path.exists() else None) != original:
+            raise ValueError("Codex settings changed during setup; try the setup again.")
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+    return True
+
+
+def confirm_real() -> bool:
+    """Require fresh local permission before a bundled real-input server starts."""
+    if sys.platform != "win32":
+        return False
+    import tkinter as tk
+    from tkinter import messagebox
+
+    try:
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        try:
+            return bool(messagebox.askyesno(
+                "AI Control Bridge",
+                "Allow Codex to send real keyboard input in this session?\n\n"
+                "This affects the active window. Use only a non-sensitive window. "
+                "Individual holds are limited to 10 seconds. "
+                "If unsure, choose No (simulation).",
+                default=messagebox.NO, parent=root,
+            ))
+        finally:
+            root.destroy()
+    except tk.TclError:
+        return False
+
+
+def launch_setup() -> None:
+    """Offer an interactive, simulation-first Codex registration dialog."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        raise ValueError("Open Codex Setup from the installed Windows package.")
+    import tkinter as tk
+    from tkinter import messagebox, ttk
+
+    exe = Path(sys.executable).resolve(strict=True)
+    path = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "config.toml"
+    root = tk.Tk()
+    root.title("AI Control Bridge | Codex Setup")
+    frame = ttk.Frame(root, padding=20)
+    frame.pack()
+    ttk.Label(
+        frame,
+        text="Add local keyboard tools to Codex. Simulation is the safe default.\n"
+        "Real keyboard input requires your approval each time Codex starts the server.",
+        justify="left",
+    ).pack(anchor="w", pady=(0, 12))
+
+    def apply(mode: str) -> None:
+        if mode == "real" and not messagebox.askyesno(
+            "Enable keyboard approval prompts?",
+            "Codex may ask to hold real keys for up to 10 seconds per hold. "
+            "You must approve the local prompt before real input is available. Continue?",
+            default=messagebox.NO, parent=root,
+        ):
+            return
+        try:
+            save_config(path, exe, mode)
+        except (OSError, ValueError) as exc:
+            # TOML errors and OS exceptions can contain unrelated config or user paths.
+            message = (str(exc) if type(exc) is ValueError
+                       else "Could not safely update Codex settings. No change was applied.")
+            messagebox.showerror("Codex Setup", message, parent=root)
+            return
+        messagebox.showinfo("Codex Setup", "Restart Codex to apply the change.", parent=root)
+        root.destroy()
+
+    ttk.Button(frame, text="Connect to Codex (simulation)",
+               command=lambda: apply("simulate")).pack(fill="x")
+    ttk.Button(frame, text="Connect with real-key approval prompts",
+               command=lambda: apply("real")).pack(fill="x", pady=5)
+    ttk.Button(frame, text="Remove this Codex connection",
+               command=lambda: apply("remove")).pack(fill="x")
+    root.mainloop()

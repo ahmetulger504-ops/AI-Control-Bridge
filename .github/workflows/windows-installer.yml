@@ -1,0 +1,68 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [feat/windows-standalone-installer]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - name: Install packaging dependencies
+        run: python -m pip install . "pyinstaller>=6.22,<7"
+      - name: Build standalone console app
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --console --name aicb --copy-metadata mcp --copy-metadata ai-control-bridge packaging/windows/aicb_entry.py
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
+          & .\dist\aicb\aicb.exe version
+          if ($LASTEXITCODE -ne 0) { throw "Frozen CLI failed" }
+      - name: Compile per-user setup
+        shell: pwsh
+        run: |
+          $compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          $iscc = if ($compiler) { $compiler.Source } else { Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe' }
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not installed on runner" }
+          $version = (& .\dist\aicb\aicb.exe version).Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+a[0-9]+$') { throw "Unexpected version" }
+          & $iscc "/DAppVersion=$version" packaging/windows/bridge.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+      - name: Test install, installed dry-run MCP, and uninstall
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'AICB test installation'
+          $setup = (Resolve-Path 'release-windows/AI-Control-Bridge-Windows-x64-Setup.exe').Path
+          $installer = Start-Process $setup -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/SP-', '/NORESTART', "/DIR=`"$root`""
+          if ($installer.ExitCode -ne 0) { throw "Installer failed: $($installer.ExitCode)" }
+          $exe = Join-Path $root 'aicb.exe'
+          & $exe version
+          if ($LASTEXITCODE -ne 0) { throw "Installed version check failed" }
+          & $exe codex-setup --help
+          if ($LASTEXITCODE -ne 0) { throw "Installed Codex setup help failed" }
+          python packaging/windows/smoke_mcp.py $exe
+          if ($LASTEXITCODE -ne 0) { throw "Installed MCP smoke failed" }
+          $uninstall = Start-Process (Join-Path $root 'unins000.exe') -PassThru -Wait -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path $exe)) { throw "Uninstall failed" }
+      - name: Checksum setup
+        shell: pwsh
+        run: |
+          $file = Get-Item 'release-windows/AI-Control-Bridge-Windows-x64-Setup.exe'
+          $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
+          Set-Content -Encoding ascii 'release-windows/SHA256SUMS-Windows.txt' "$hash  $($file.Name)"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AI-Control-Bridge-Windows-x64-Setup
+          path: release-windows/*
+          if-no-files-found: error

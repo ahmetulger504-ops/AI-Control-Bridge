@@ -1,0 +1,89 @@
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from aicontrolbridge.codex_setup import confirm_real, save_config, update_config
+
+
+def parse(data):
+    return tomllib.loads(data.decode("utf-8-sig"))
+
+
+def test_preserves_existing_servers_and_settings():
+    before = b'model = "existing"\r\n\r\n[mcp_servers.other]\r\ncommand = "test"\r\n'
+    exe = Path("/apps/Bridge/aicb.exe")
+    result = update_config(before, exe, "simulate")
+    assert result.startswith(before)
+    parsed = parse(result)
+    assert parsed["mcp_servers"].pop("ai-control-bridge-windows")["args"][-1] == "--dry-run"
+    assert parsed == parse(before)
+    assert update_config(result, exe, "simulate") == result
+    real = update_config(result, exe, "real")
+    entry = parse(real)["mcp_servers"]["ai-control-bridge-windows"]
+    assert entry["args"] == ["serve", "--max-hold-seconds", "10", "--confirm-real"]
+    assert "hold_key" in entry["enabled_tools"]
+    assert "type_text" not in entry["enabled_tools"]
+    assert update_config(real, exe, "remove") == before
+
+
+def test_existing_foreign_configuration_is_not_replaced():
+    before = b'[mcp_servers.ai-control-bridge-windows]\ncommand = "someone-else"\n'
+    with pytest.raises(ValueError, match="already has"):
+        update_config(before, Path("/apps/aicb.exe"), "simulate")
+
+
+def test_changed_entry_is_not_overwritten():
+    exe = Path("/apps/aicb.exe")
+    result = update_config(b"", exe, "simulate").replace(b"hold_key", b"custom")
+    with pytest.raises(ValueError, match="edited"):
+        update_config(result, exe, "remove")
+
+
+@pytest.mark.parametrize("before", [
+    b"\xef\xbb\xbf", b"model = 'example'", b"# unrelated comment\n",
+    b'# BEGIN AI Control Bridge Windows setup\n', b'not-toml[\n',
+])
+def test_preserves_independent_data_or_fails_closed(before):
+    if before.startswith((b"# BEGIN", b"not-toml")):
+        with pytest.raises(ValueError):
+            update_config(before, Path("/apps/aicb.exe"), "simulate")
+    else:
+        result = update_config(before, Path("/apps/${HOME} İ U0001f3ae/aicb.exe"), "simulate")
+        assert "ai-control-bridge-windows" in parse(result)["mcp_servers"]
+        assert result.startswith(before)
+
+
+def test_save_creates_backup_only_for_changes(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_bytes(b'model = "before"\n')
+    assert save_config(path, Path("/apps/aicb.exe"), "simulate")
+    backups = list(tmp_path.glob("config.toml.bridge-backup-*"))
+    assert [backup.read_bytes() for backup in backups] == [b'model = "before"\n']
+    assert not save_config(path, Path("/apps/aicb.exe"), "simulate")
+    assert list(tmp_path.glob("config.toml.bridge-backup-*")) == backups
+
+
+def test_real_permission_fails_closed_off_windows(monkeypatch):
+    monkeypatch.setattr("aicontrolbridge.codex_setup.sys.platform", "linux")
+    assert confirm_real() is False
+
+
+@pytest.mark.parametrize(("frozen", "flags", "approved", "dry_run", "limit"), [
+    (True, [], False, True, 30.0),
+    (True, ["--confirm-real"], False, True, 10.0),
+    (True, ["--confirm-real"], True, False, 10.0),
+    (False, ["--dry-run"], True, True, 30.0),
+])
+def test_cli_requires_local_confirmation_for_bundled_real_mode(
+    monkeypatch, frozen, flags, approved, dry_run, limit,
+):
+    from aicontrolbridge.cli import main
+
+    calls = []
+    monkeypatch.setattr("sys.argv", ["aicb", "serve", *flags])
+    monkeypatch.setattr("sys.frozen", frozen, raising=False)
+    monkeypatch.setattr("aicontrolbridge.codex_setup.confirm_real", lambda: approved)
+    monkeypatch.setattr("aicontrolbridge.server.main", lambda **kwargs: calls.append(kwargs))
+    main()
+    assert calls == [{"dry_run": dry_run, "max_hold_seconds": limit}]

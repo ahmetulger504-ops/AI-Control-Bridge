@@ -41,6 +41,7 @@ def main() -> None:
         nargs="?",
         choices=(
             "version", "doctor", "keys", "serve", "dashboard", "preview", "replay", "diagnostics",
+            "codex-setup",
         ),
         default="doctor",
     )
@@ -49,7 +50,12 @@ def main() -> None:
         "--format", choices=("json", "text"), default=None,
         help="Preview output: json (default) or a redacted human-readable text summary.",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--confirm-real", action="store_true",
+        help="Ask locally before allowing real desktop input (serve only).",
+    )
+    mode.add_argument(
         "--dry-run",
         action="store_true",
         help="Record requested input without controlling the real desktop (serve only).",
@@ -63,6 +69,17 @@ def main() -> None:
     args = parser.parse_args()
     if args.format is not None and args.command != "preview":
         parser.error("--format is only available for preview.")
+
+    if args.confirm_real and args.command != "serve":
+        parser.error("--confirm-real is only available for serve.")
+    if args.command == "codex-setup":
+        from aicontrolbridge.codex_setup import launch_setup
+
+        try:
+            launch_setup()
+        except ValueError as exc:
+            parser.error(str(exc))
+        return
 
     if args.command == "version":
         print(__version__)
@@ -113,7 +130,14 @@ def main() -> None:
     if args.command == "serve":
         from aicontrolbridge.server import main as serve
 
-        serve(dry_run=args.dry_run, max_hold_seconds=args.max_hold_seconds)
+        dry_run = args.dry_run or bool(getattr(sys, "frozen", False))
+        max_hold = args.max_hold_seconds
+        if args.confirm_real:
+            from aicontrolbridge.codex_setup import confirm_real
+
+            dry_run = not confirm_real()
+            max_hold = min(max_hold, 10.0)
+        serve(dry_run=dry_run, max_hold_seconds=max_hold)
 
 
 if __name__ == "__main__":
