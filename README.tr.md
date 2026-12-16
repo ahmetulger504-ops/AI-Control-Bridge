@@ -11,6 +11,8 @@ AI Control Bridge, MCP destekli yapay zekâların Windows masaüstünde klavye v
 
 ## Kontrol Laboratuvarı (yalnızca simülasyon)
 
+![Linux CI’da çekilen gerçek Control Lab simülasyon penceresi](docs/images/control-lab.png)
+
 `aicb dashboard` ile işlem planı düzenleyebilir, önizleyebilir, simüle edebilir, basılı sanal tuşları ve sınırlı işlem geçmişini görebilirsin. STOP / LOCK düğmesi yeni işlemleri de engeller. Resume ile tekrar açılır. Bu panel **yalnızca simülasyon** yapar; ayrı çalışan MCP sunucusunu izlemez ve gerçek klavyeye dokunmaz. MCP olmadan yerel paketi `--no-deps` ile kurup kullanılabilir.
 
 ```powershell

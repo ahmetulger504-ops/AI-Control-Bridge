@@ -18,6 +18,8 @@ aicb diagnostics
 
 The new MCP tools `preview_sequence` and `pause_input` validate or latch input off, respectively. Only a local Python owner can resume or a local operator can restart the server. Saved plans contain only explicit input actions, not recorded physical keystrokes. See [Control Lab guide](docs/CONTROL_LAB.md) and [verified tests](docs/TEST_RESULTS.md).
 
+![Control Lab simulation-only Tk window, captured in Linux CI](docs/images/control-lab.png)
+
 ## Architecture
 
 ```mermaid

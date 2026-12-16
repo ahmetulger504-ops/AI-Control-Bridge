@@ -14,7 +14,8 @@ Validation date: 2026-12-16. Linux x86-64, Python 3.12.16, MCP SDK 2.3.0.
 | Win32 mocked unit tests | 6 passed |
 | Real Tk UI | Skipped: isolated X server could not open a local socket |
 | Physical Windows input, mixed DPI and focus | Not verified |
-| Windows/Linux GitHub Actions | Configured, not run on GitHub as of this report |
+| Windows/Linux GitHub Actions | First CI: all six Python/OS matrix jobs passed ([run](https://github.com/ahmetulger504-ops/AI-Control-Bridge/actions/runs/49784781801)); release is gated by CI on the final commit |
+| Actual Control Lab capture | Linux CI photo-free Xvfb capture; [PNG](images/control-lab.png) |
 
 The original development archive reported 117 passed, 2 skipped and 87% coverage
 with Xvfb. That is historical, not an independent result from this environment.
