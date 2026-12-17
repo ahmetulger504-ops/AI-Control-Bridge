@@ -111,3 +111,17 @@ def test_reconfigure_when_marker_immediately_follows_bom():
     existing = BOM_UTF8 + update_config(b"", exe, "simulate")
     assert update_config(existing, exe, "simulate") == existing
     assert update_config(existing, exe, "remove") == BOM_UTF8
+
+
+
+@pytest.mark.parametrize("mode", ["simulate", "real", "remove"])
+@pytest.mark.parametrize("value", [b'"private-example"', b'["private-example"]', b'42'])
+def test_invalid_server_table_reports_safe_error_without_writing(tmp_path, mode, value):
+    path = tmp_path / "config.toml"
+    original = BOM_UTF8 + b"mcp_servers = " + value + b"\r\n"
+    path.write_bytes(original)
+    with pytest.raises(ValueError, match="must define mcp_servers as a TOML table") as error:
+        save_config(path, Path("/apps/aicb.exe"), mode)
+    assert "private-example" not in str(error.value)
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]

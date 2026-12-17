@@ -41,6 +41,9 @@ def update_config(original: bytes, exe: Path, mode: str) -> bytes:
     bom = BOM_UTF8 if original.startswith(BOM_UTF8) else b""
     original = original[len(bom):]
     current = tomllib.loads(original.decode("utf-8"))
+    current_servers = current.get("mcp_servers", {})
+    if not isinstance(current_servers, dict):
+        raise ValueError("Codex settings must define mcp_servers as a TOML table.")
     lines = original.splitlines(keepends=True)
     starts = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == _START.encode()]
     ends = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == _END.encode()]
@@ -49,14 +52,14 @@ def update_config(original: bytes, exe: Path, mode: str) -> bytes:
             raise ValueError("The installer markers in Codex settings are inconsistent.")
         section = b"".join(lines[starts[0] + 1:ends[0]])
         section_parsed = tomllib.loads(section.decode("utf-8"))
-        existing = current.get("mcp_servers", {}).get(_NAME)
+        existing = current_servers.get(_NAME)
         if section_parsed != {"mcp_servers": {_NAME: existing}} or existing not in (
             _entry(exe, False), _entry(exe, True)
         ):
             raise ValueError("The existing entry was edited; no Codex settings were changed.")
         base = b"".join(lines[:starts[0]] + lines[ends[0] + 1:])
     else:
-        if _NAME in current.get("mcp_servers", {}):
+        if _NAME in current_servers:
             raise ValueError("Codex already has a different server with this name.")
         base = original
     if mode == "remove":
