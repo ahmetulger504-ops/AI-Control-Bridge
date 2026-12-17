@@ -1,4 +1,5 @@
 import tomllib
+from codecs import BOM_UTF8
 from pathlib import Path
 
 import pytest
@@ -87,3 +88,26 @@ def test_cli_requires_local_confirmation_for_bundled_real_mode(
     monkeypatch.setattr("aicontrolbridge.server.main", lambda **kwargs: calls.append(kwargs))
     main()
     assert calls == [{"dry_run": dry_run, "max_hold_seconds": limit}]
+
+
+@pytest.mark.parametrize("payload", [b"", b"\n", b'model = "existing"\r\n'])
+def test_bom_config_survives_reconfigure_and_remove(tmp_path, payload):
+    exe = Path("/apps/aicb.exe")
+    path = tmp_path / "config.toml"
+    original = BOM_UTF8 + payload
+    path.write_bytes(original)
+    assert save_config(path, exe, "simulate")
+    assert path.read_bytes().startswith(original)
+    assert not save_config(path, exe, "simulate")
+    assert save_config(path, exe, "real")
+    entry = parse(path.read_bytes())["mcp_servers"]["ai-control-bridge-windows"]
+    assert entry["args"][-1] == "--confirm-real"
+    assert save_config(path, exe, "remove")
+    assert path.read_bytes() == original
+
+
+def test_reconfigure_when_marker_immediately_follows_bom():
+    exe = Path("/apps/aicb.exe")
+    existing = BOM_UTF8 + update_config(b"", exe, "simulate")
+    assert update_config(existing, exe, "simulate") == existing
+    assert update_config(existing, exe, "remove") == BOM_UTF8

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from codecs import BOM_UTF8
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,11 @@ def update_config(original: bytes, exe: Path, mode: str) -> bytes:
     """Edit only a marked entry previously created by this installer."""
     if mode not in {"simulate", "real", "remove"}:
         raise ValueError("Invalid setup mode.")
-    current = tomllib.loads(original.decode("utf-8-sig"))
+    # A BOM-only file places the first marker immediately after the BOM.
+    # Treat the BOM as a file prefix, not part of that marker.
+    bom = BOM_UTF8 if original.startswith(BOM_UTF8) else b""
+    original = original[len(bom):]
+    current = tomllib.loads(original.decode("utf-8"))
     lines = original.splitlines(keepends=True)
     starts = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == _START.encode()]
     ends = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == _END.encode()]
@@ -65,7 +70,7 @@ def update_config(original: bytes, exe: Path, mode: str) -> bytes:
         block.append(_END)
         prefix = b"" if not base or base.endswith(b"\n") else b"\n"
         result = base + prefix + ("\n".join(block) + "\n").encode("utf-8")
-    parsed = tomllib.loads(result.decode("utf-8-sig"))
+    parsed = tomllib.loads(result.decode("utf-8"))
     expected = current.copy()
     servers = expected.pop("mcp_servers", {}).copy()
     servers.pop(_NAME, None)
@@ -77,7 +82,7 @@ def update_config(original: bytes, exe: Path, mode: str) -> bytes:
         parsed.pop("mcp_servers")
     if parsed != expected:
         raise ValueError("The update would affect unrelated Codex settings.")
-    return result
+    return bom + result
 
 
 def save_config(path: Path, exe: Path, mode: str) -> bool:
