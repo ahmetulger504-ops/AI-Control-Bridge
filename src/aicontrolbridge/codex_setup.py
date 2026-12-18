@@ -15,6 +15,7 @@ from typing import Any
 _NAME = "ai-control-bridge-windows"
 _START = "# BEGIN AI Control Bridge Windows setup"
 _END = "# END AI Control Bridge Windows setup"
+_MAX_CONFIG_BYTES = 1_048_576
 _TOOLS = ["get_status", "get_capabilities", "hold_key", "hold_keys", "emergency_stop",
           "pause_input"]
 
@@ -88,12 +89,24 @@ def update_config(original: bytes, exe: Path, mode: str) -> bytes:
     return bom + result
 
 
+def _read_config(path: Path) -> bytes | None:
+    """Read at most the installer's limit plus one byte, including on a recheck."""
+    try:
+        with path.open("rb") as file:
+            data = file.read(_MAX_CONFIG_BYTES + 1)
+    except FileNotFoundError:
+        return None
+    if len(data) > _MAX_CONFIG_BYTES:
+        raise ValueError("Codex settings exceed the installer's 1 MiB limit.")
+    return data
+
+
 def save_config(path: Path, exe: Path, mode: str) -> bool:
     """Write a backup and replace settings atomically without discarding concurrent edits."""
-    original = path.read_bytes() if path.exists() else None
-    if original is not None and len(original) > 1_048_576:
-        raise ValueError("Codex settings exceed the installer's 1 MiB limit.")
+    original = _read_config(path)
     result = update_config(original or b"", exe, mode)
+    if len(result) > _MAX_CONFIG_BYTES:
+        raise ValueError("The updated Codex settings would exceed the installer's 1 MiB limit.")
     if result == (original or b""):
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -108,7 +121,7 @@ def save_config(path: Path, exe: Path, mode: str) -> bool:
             file.write(result)
             file.flush()
             os.fsync(file.fileno())
-        if (path.read_bytes() if path.exists() else None) != original:
+        if _read_config(path) != original:
             raise ValueError("Codex settings changed during setup; try the setup again.")
         os.replace(temp, path)
     finally:

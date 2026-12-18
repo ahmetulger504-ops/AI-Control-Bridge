@@ -125,3 +125,47 @@ def test_invalid_server_table_reports_safe_error_without_writing(tmp_path, mode,
     assert "private-example" not in str(error.value)
     assert path.read_bytes() == original
     assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("mode", ["simulate", "real", "remove"])
+def test_large_existing_config_is_not_changed_or_backed_up(tmp_path, mode):
+    path = tmp_path / "config.toml"
+    original = b"#" + b"a" * 1_048_576
+    path.write_bytes(original)
+    with pytest.raises(ValueError, match="exceed the installer's 1 MiB limit"):
+        save_config(path, Path("/apps/aicb.exe"), mode)
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_connection_is_not_added_if_result_would_exceed_limit(tmp_path):
+    path = tmp_path / "config.toml"
+    original = b"#" + b"a" * (1_048_576 - 2) + b"\n"
+    path.write_bytes(original)
+    with pytest.raises(ValueError, match="updated Codex settings would exceed"):
+        save_config(path, Path("/apps/aicb.exe"), "simulate")
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_oversized_concurrent_edit_is_preserved_and_temp_is_removed(tmp_path, monkeypatch):
+    import os
+
+    path = tmp_path / "config.toml"
+    original = b"# before\n"
+    concurrent = b"#" + b"a" * 1_048_576
+    path.write_bytes(original)
+    fsync = os.fsync
+
+    def change_config(fd):
+        fsync(fd)
+        path.write_bytes(concurrent)
+
+    monkeypatch.setattr("aicontrolbridge.codex_setup.os.fsync", change_config)
+    with pytest.raises(ValueError, match="exceed the installer's 1 MiB limit"):
+        save_config(path, Path("/apps/aicb.exe"), "simulate")
+    assert path.read_bytes() == concurrent
+    assert not list(tmp_path.glob(".bridge-*"))
+    assert [backup.read_bytes() for backup in tmp_path.glob("config.toml.bridge-backup-*")] == [
+        original,
+    ]
