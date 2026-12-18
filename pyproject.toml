@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-control-bridge"
-version = "0.1.0a2"
+version = "0.1.0a3"
 description = "A safety-first local desktop input and orchestration bridge for AI agents via MCP."
 readme = "README.md"
 requires-python = ">=3.11"

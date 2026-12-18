@@ -2,6 +2,6 @@
 
 from aicontrolbridge.controller import InputController, OperationCancelled
 
-__version__ = "0.1.0a2"
+__version__ = "0.1.0a3"
 
 __all__ = ["InputController", "OperationCancelled", "__version__"]

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.0-alpha.3 (release candidate)
+
+- Preserve UTF-8 BOM and unrelated entries when managing a local Codex connection.
+- Report malformed or oversized settings without replacing the existing file.
+- Create private backup files on POSIX; on Windows, backups inherit folder permissions.
+- Run the Windows installer workflow on the Codex diagnostics development branch.
+
 ## v0.1 (Python 0.1.0a1)
 
 First public alpha candidate from the supplied 0.4 development snapshot.

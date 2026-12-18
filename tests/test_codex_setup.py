@@ -1,3 +1,5 @@
+import os
+import stat
 import tomllib
 from codecs import BOM_UTF8
 from pathlib import Path
@@ -63,6 +65,22 @@ def test_save_creates_backup_only_for_changes(tmp_path):
     assert [backup.read_bytes() for backup in backups] == [b'model = "before"\n']
     assert not save_config(path, Path("/apps/aicb.exe"), "simulate")
     assert list(tmp_path.glob("config.toml.bridge-backup-*")) == backups
+
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file permission bits")
+def test_config_backup_is_private_even_with_a_permissive_umask(tmp_path):
+    path = tmp_path / "config.toml"
+    original = b"# settings may contain private values\n"
+    path.write_bytes(original)
+    previous = os.umask(0)
+    try:
+        assert save_config(path, Path("/apps/aicb.exe"), "simulate")
+    finally:
+        os.umask(previous)
+    (backup,) = tmp_path.glob("config.toml.bridge-backup-*")
+    assert stat.S_IMODE(backup.stat().st_mode) == 0o600
+    assert backup.read_bytes() == original
 
 
 def test_real_permission_fails_closed_off_windows(monkeypatch):

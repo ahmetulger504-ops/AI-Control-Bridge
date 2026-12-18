@@ -2,7 +2,7 @@ name: Windows installer
 
 on:
   push:
-    branches: [feat/windows-standalone-installer]
+    branches: [feat/windows-standalone-installer, feat/windows-codex-config-diagnostics]
   workflow_dispatch:
 
 permissions:

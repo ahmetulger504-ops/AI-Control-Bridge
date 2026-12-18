@@ -112,7 +112,12 @@ def save_config(path: Path, exe: Path, mode: str) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     if original is not None:
         backup = path.with_name(f"config.toml.bridge-backup-{time.time_ns()}")
-        with backup.open("xb") as file:
+        # Settings can include credentials for unrelated integrations. On
+        # POSIX, create backups owner-only from the outset, regardless of umask.
+        # On Windows, file permissions inherit the user directory's ACL.
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        backup_fd = os.open(backup, flags, 0o600)
+        with os.fdopen(backup_fd, "wb") as file:
             file.write(original)
     fd, name = tempfile.mkstemp(prefix=".bridge-", dir=path.parent)
     temp = Path(name)
