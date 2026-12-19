@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import sys
 import tempfile
 import time
@@ -92,6 +93,9 @@ def update_config(original: bytes, exe: Path, mode: str) -> bytes:
 def _read_config(path: Path) -> bytes | None:
     """Read at most the installer's limit plus one byte, including on a recheck."""
     try:
+        mode = path.lstat().st_mode
+        if not stat.S_ISREG(mode):
+            raise ValueError("Codex settings must be a regular file, not a link or directory.")
         with path.open("rb") as file:
             data = file.read(_MAX_CONFIG_BYTES + 1)
     except FileNotFoundError:

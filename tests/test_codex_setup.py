@@ -187,3 +187,54 @@ def test_oversized_concurrent_edit_is_preserved_and_temp_is_removed(tmp_path, mo
     assert [backup.read_bytes() for backup in tmp_path.glob("config.toml.bridge-backup-*")] == [
         original,
     ]
+
+
+@pytest.mark.parametrize("kind", ["link", "dangling link", "directory"])
+def test_nonregular_config_is_not_replaced(tmp_path, kind):
+    path = tmp_path / "config.toml"
+    target = tmp_path / "managed.toml"
+    if kind == "directory":
+        path.mkdir()
+    else:
+        if kind == "link":
+            target.write_bytes(b'# managed settings\n')
+        try:
+            path.symlink_to(target)
+        except OSError:
+            pytest.skip("This runner cannot create symlinks.")
+    with pytest.raises(ValueError, match="must be a regular file"):
+        save_config(path, Path("/apps/aicb.exe"), "simulate")
+    if kind == "directory":
+        assert path.is_dir() and not path.is_symlink()
+    else:
+        assert path.is_symlink() and path.readlink() == target
+        if kind == "link":
+            assert target.read_bytes() == b'# managed settings\n'
+        else:
+            assert not target.exists()
+    assert not list(tmp_path.glob("config.toml.bridge-backup-*"))
+
+
+def test_concurrent_replacement_by_link_is_preserved(tmp_path, monkeypatch):
+    path = tmp_path / "config.toml"
+    target = tmp_path / "managed.toml"
+    original = b"# information maintained elsewhere\n"
+    path.write_bytes(original)
+    target.write_bytes(original)
+    prepared_link = tmp_path / "prepared-link"
+    try:
+        prepared_link.symlink_to(target)
+    except OSError:
+        pytest.skip("This runner cannot create symlinks.")
+    fsync = os.fsync
+
+    def replace_config_with_link(fd):
+        fsync(fd)
+        prepared_link.replace(path)
+
+    monkeypatch.setattr("aicontrolbridge.codex_setup.os.fsync", replace_config_with_link)
+    with pytest.raises(ValueError, match="must be a regular file"):
+        save_config(path, Path("/apps/aicb.exe"), "simulate")
+    assert path.is_symlink() and path.readlink() == target
+    assert target.read_bytes() == original
+    assert not list(tmp_path.glob(".bridge-*"))
