@@ -238,3 +238,20 @@ def test_concurrent_replacement_by_link_is_preserved(tmp_path, monkeypatch):
     assert path.is_symlink() and path.readlink() == target
     assert target.read_bytes() == original
     assert not list(tmp_path.glob(".bridge-*"))
+
+
+@pytest.mark.parametrize("bom", [b"", BOM_UTF8])
+def test_crlf_config_retains_line_endings_across_setup_and_removal(bom):
+    exe = Path("/apps/aicb.exe")
+    before = bom + b'model = "example"\r\n[mcp_servers.other]\r\ncommand = "test"\r\n'
+    for mode in ("simulate", "real"):
+        result = update_config(before, exe, mode)
+        assert result.startswith(before)
+        assert b"\n" not in result.replace(b"\r\n", b"")
+        assert update_config(result, exe, "remove") == before
+        assert update_config(result, exe, mode) == result
+
+    legacy = before + update_config(b"", exe, "simulate")
+    converted = update_config(legacy, exe, "simulate")
+    assert b"\n" not in converted.replace(b"\r\n", b"")
+    assert update_config(converted, exe, "remove") == before

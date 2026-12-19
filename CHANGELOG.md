@@ -2,7 +2,7 @@
 
 ## v0.1.0-alpha.3 (release candidate)
 
-- Preserve UTF-8 BOM and unrelated entries when managing a local Codex connection.
+- Preserve UTF-8 BOM, Windows line endings, and unrelated entries when managing a local Codex connection.
 - Report malformed or oversized settings without replacing the existing file.
 - Refuse to replace a settings path that is a symbolic link or directory.
 - Create private backup files on POSIX; on Windows, backups inherit folder permissions.

@@ -73,8 +73,13 @@ def update_config(original: bytes, exe: Path, mode: str) -> bytes:
         block.extend(f"{key} = {json.dumps(value, ensure_ascii=False)}"
                      for key, value in replacement.items())
         block.append(_END)
-        prefix = b"" if not base or base.endswith(b"\n") else b"\n"
-        result = base + prefix + ("\n".join(block) + "\n").encode("utf-8")
+        # Match an existing Windows-style file rather than mixing line endings.
+        # Keep LF for new files and configs that already use mixed endings.
+        newline = b"\r\n" if b"\r\n" in base and b"\n" not in base.replace(
+            b"\r\n", b"",
+        ) else b"\n"
+        prefix = b"" if not base or base.endswith(b"\n") else newline
+        result = base + prefix + newline.join(line.encode("utf-8") for line in block) + newline
     parsed = tomllib.loads(result.decode("utf-8"))
     expected = current.copy()
     servers = expected.pop("mcp_servers", {}).copy()
