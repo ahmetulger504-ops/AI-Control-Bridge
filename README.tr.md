@@ -4,10 +4,22 @@
 
 AI Control Bridge, MCP destekli yapay zekâların Windows masaüstünde klavye ve fare girdisi göndermesini sağlayan, sınırlandırılmış ve test edilebilir bir kontrol altyapısıdır. Güvenilir tuş basılı tutma, bağımsız giriş kiraları, çoklu monitör koordinatları, Unicode metin girişi ve acil durdurma üzerine kuruludur.
 
-> **Sürüm:** `v0.1` (`0.1.0a1` wheel) · **Durum:** erken alfa · **Gerçek giriş:** Windows 10/11 · **Aktarım:** yerel MCP stdio
+> **Durum:** erken alfa · **Gerçek giriş:** Windows 10/11 · **Aktarım:** yerel MCP stdio
 
 [English](README.md) · [Mimari diyagram](README.md#architecture) ·
 [Güvenlik modeli](docs/SECURITY_MODEL.md) · [Yol haritası](ROADMAP.md)
+
+## Windows kurulumu (x64)
+
+**[Yayımlanmış Windows x64 kurucusunu indir (alpha.2)](https://github.com/ahmetulger504-ops/AI-Control-Bridge/releases/download/v0.1.0-alpha.2/AI-Control-Bridge-Windows-x64-Setup.exe)** · [Sürüm notları ve SHA-256](https://github.com/ahmetulger504-ops/AI-Control-Bridge/releases/tag/v0.1.0-alpha.2)
+
+Yerel Codex ile denemek için kaynak kodu ZIP’i yerine kurulum dosyasını indir. Python, PowerShell, yönetici hesabı veya herkese açık sunucu gerekmez.
+
+1. Kurucuyu çalıştır. **Başlat → AI Control Bridge → Connect to Codex** yolunu izle.
+2. **Connect to Codex (simulation)** seçeneğine tıkla, sonra Codex’i kapatıp yeniden aç.
+3. Codex’ten `ai-control-bridge-windows` aracının `get_status` komutunu çalıştırmasını iste. Yanıtta `RecordingBackend` görünürse simülasyon hazırdır; Windows’a gerçek tuş gönderilmez.
+
+Kurucu imzasızdır. Windows veya kurum güvenlik engellerini aşma. Gerçek giriş ayrı bir seçenektir, her sunucu açılışında yerel onay ister ve oyun uyumluluğu doğrulanmamıştır. Kaldırmadan önce **Connect to Codex → Remove this Codex connection** ile bağlantıyı kaldır.
 
 ## Kontrol Laboratuvarı (yalnızca simülasyon)
 
@@ -77,7 +89,7 @@ Birçok bilgisayar kontrol arayüzü tuşa kısa süre basabiliyor ancak birden 
 - Watchdog, süreç çalışırken en iyi çabayla bırakma yapar. Elektrik kesintisi, işletim sistemi arızası veya sürecin zorla sonlandırılması sonrasında garanti veremez.
 - Anti-cheat, güvenli masaüstü, UAC, uygulama erişim kontrolleri veya işletim sistemi kısıtlamaları aşılmaz.
 
-## Gereksinimler
+## Kaynak koddan çalıştırmak için gereksinimler
 
 - Python 3.11 veya üzeri.
 - Gerçek masaüstü girdisi için Windows 10/11.

@@ -4,13 +4,15 @@
 
 AI Control Bridge gives MCP-capable agents a bounded, auditable way to control keyboard and mouse input on the user's local Windows desktop. It is designed around reliable held inputs, independent input leases, multi-monitor coordinates, Unicode text entry, and explicit emergency release.
 
-> **Version:** `v0.1` (`0.1.0a1` wheel) · **Status:** early alpha · **Real input:** Windows 10/11 · **Transport:** local MCP stdio
+> **Status:** early alpha · **Real input:** Windows 10/11 · **Transport:** local MCP stdio
 
 ## Windows installer (x64)
 
-For a release that includes `AI-Control-Bridge-Windows-x64-Setup.exe`, download
-it and its SHA-256 file from that release. The installer does not require
-Python, PowerShell, administrator access, or a public endpoint.
+**[Download the published Windows x64 installer (alpha.2)](https://github.com/ahmetulger504-ops/AI-Control-Bridge/releases/download/v0.1.0-alpha.2/AI-Control-Bridge-Windows-x64-Setup.exe)** · [Release notes and SHA-256](https://github.com/ahmetulger504-ops/AI-Control-Bridge/releases/tag/v0.1.0-alpha.2) · [Türkçe](README.tr.md#windows-kurulumu-x64)
+
+To try the released version with local Codex, use the setup file, not the
+source ZIP. You do not need Python, PowerShell, an administrator account,
+or a public endpoint.
 
 1. Run setup, then choose **Start → AI Control Bridge → Connect to Codex**.
 2. Choose **Connect to Codex (simulation)** and restart the local Codex app.
@@ -110,7 +112,7 @@ Many computer-control interfaces can click or tap keys but do not expose a depen
 - Watchdog cleanup is best-effort while the process is alive. It cannot guarantee release after power loss, OS failure, or abrupt process termination.
 - The bridge does not bypass anti-cheat, secure desktop, UAC, application access controls, or other OS restrictions.
 
-## Requirements
+## Requirements for running from source
 
 - Python 3.11 or newer.
 - Windows 10/11 for real desktop input.
