@@ -42,7 +42,18 @@ def update_config(original: bytes, exe: Path, mode: str) -> bytes:
     # Treat the BOM as a file prefix, not part of that marker.
     bom = BOM_UTF8 if original.startswith(BOM_UTF8) else b""
     original = original[len(bom):]
-    current = tomllib.loads(original.decode("utf-8"))
+    try:
+        source = original.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError(
+            "Codex settings are not valid UTF-8. No settings were changed.",
+        ) from None
+    try:
+        current = tomllib.loads(source)
+    except tomllib.TOMLDecodeError:
+        raise ValueError(
+            "Codex settings have invalid TOML syntax. No settings were changed.",
+        ) from None
     current_servers = current.get("mcp_servers", {})
     if not isinstance(current_servers, dict):
         raise ValueError("Codex settings must define mcp_servers as a TOML table.")

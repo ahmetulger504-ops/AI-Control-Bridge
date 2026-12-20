@@ -255,3 +255,21 @@ def test_crlf_config_retains_line_endings_across_setup_and_removal(bom):
     converted = update_config(legacy, exe, "simulate")
     assert b"\n" not in converted.replace(b"\r\n", b"")
     assert update_config(converted, exe, "remove") == before
+
+
+@pytest.mark.parametrize("mode", ["simulate", "real", "remove"])
+@pytest.mark.parametrize(("original", "diagnosis"), [
+    (b'# private-example\n\xff', "not valid UTF-8"),
+    (BOM_UTF8 + b'private-example = "unterminated', "invalid TOML syntax"),
+])
+def test_setup_explains_unreadable_config_without_exposing_contents(
+    tmp_path, mode, original, diagnosis,
+):
+    path = tmp_path / "config.toml"
+    path.write_bytes(original)
+    with pytest.raises(ValueError, match=diagnosis) as error:
+        save_config(path, Path("/apps/aicb.exe"), mode)
+    assert type(error.value) is ValueError
+    assert "private-example" not in str(error.value)
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
