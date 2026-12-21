@@ -23,10 +23,12 @@ UninstallDisplayIcon={app}\aicb.exe
 Source: "..\..\dist\aicb\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs
 Source: "..\..\LICENSE"; DestDir: "{app}"
 Source: "..\..\README.md"; DestDir: "{app}"
+Source: "Kurulum-Rehberi.txt"; DestDir: "{app}"
 
 [Icons]
 Name: "{group}\Control Lab (simulation)"; Filename: "{app}\aicb.exe"; Parameters: "dashboard"; WorkingDir: "{app}"
 Name: "{group}\Connect to Codex"; Filename: "{app}\aicb.exe"; Parameters: "codex-setup"; WorkingDir: "{app}"
+Name: "{group}\Kurulum Rehberi (Turkce)"; Filename: "{sys}\notepad.exe"; Parameters: """{app}\Kurulum-Rehberi.txt"""; WorkingDir: "{app}"
 Name: "{group}\Uninstall AI Control Bridge"; Filename: "{uninstallexe}"
 
 [Run]

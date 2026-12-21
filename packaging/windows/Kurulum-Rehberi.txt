@@ -1,0 +1,12 @@
+﻿AI Control Bridge | Codex kurulum rehberi
+
+1. Başlat menüsünde AI Control Bridge → Connect to Codex'i aç.
+2. Connect to Codex (simulation) seçeneğine tıkla. Codex'i yeniden başlat.
+3. Codex'te ai-control-bridge-windows için get_status iste.
+   RecordingBackend görünüyorsa simülasyon çalışıyor. Gerçek tuş gönderilmez.
+
+Codex'in yüklü olması gerekir; Python, PowerShell ve yönetici izni gerekmez.
+Gerçek giriş ayrı yerel onay ister. Minecraft uyumluluğu doğrulanmadı.
+
+Kaldırmak için önce Connect to Codex → Remove this Codex connection'ı seç.
+Ardından Windows Ayarları'ndan AI Control Bridge'i kaldır.

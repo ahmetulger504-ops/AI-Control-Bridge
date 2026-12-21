@@ -46,6 +46,9 @@ jobs:
           $setup = (Resolve-Path 'release-windows/AI-Control-Bridge-Windows-x64-Setup.exe').Path
           $installer = Start-Process $setup -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/SP-', '/NORESTART', "/DIR=`"$root`""
           if ($installer.ExitCode -ne 0) { throw "Installer failed: $($installer.ExitCode)" }
+          $guide = Join-Path $root 'Kurulum-Rehberi.txt'
+          $guideHash = (Get-FileHash 'packaging/windows/Kurulum-Rehberi.txt' -Algorithm SHA256).Hash
+          if ((Get-FileHash $guide -Algorithm SHA256).Hash -ne $guideHash) { throw "Installed guide differs" }
           $exe = Join-Path $root 'aicb.exe'
           & $exe version
           if ($LASTEXITCODE -ne 0) { throw "Installed version check failed" }
