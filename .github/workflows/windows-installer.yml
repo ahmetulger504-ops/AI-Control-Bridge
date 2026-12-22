@@ -42,7 +42,7 @@ jobs:
       - name: Test install, installed dry-run MCP, and uninstall
         shell: pwsh
         run: |
-          $root = Join-Path $env:RUNNER_TEMP 'AICB test installation'
+          $root = Join-Path $env:RUNNER_TEMP 'AICB test installation - Türkçe'
           $setup = (Resolve-Path 'release-windows/AI-Control-Bridge-Windows-x64-Setup.exe').Path
           $installer = Start-Process $setup -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/SP-', '/NORESTART', "/DIR=`"$root`""
           if ($installer.ExitCode -ne 0) { throw "Installer failed: $($installer.ExitCode)" }

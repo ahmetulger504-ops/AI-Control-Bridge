@@ -2,7 +2,7 @@ import os
 import stat
 import tomllib
 from codecs import BOM_UTF8
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
@@ -52,7 +52,7 @@ def test_preserves_independent_data_or_fails_closed(before):
         with pytest.raises(ValueError):
             update_config(before, Path("/apps/aicb.exe"), "simulate")
     else:
-        result = update_config(before, Path("/apps/${HOME} İ U0001f3ae/aicb.exe"), "simulate")
+        result = update_config(before, Path("/apps/${HOME} İ 🎮/aicb.exe"), "simulate")
         assert "ai-control-bridge-windows" in parse(result)["mcp_servers"]
         assert result.startswith(before)
 
@@ -273,3 +273,16 @@ def test_setup_explains_unreadable_config_without_exposing_contents(
     assert "private-example" not in str(error.value)
     assert path.read_bytes() == original
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_windows_unicode_install_path_round_trips():
+    exe = PureWindowsPath("C:/Users/Türkçe Kullanıcı/AppData/Local/Programs/AI Control Bridge/aicb.exe")
+    before = BOM_UTF8 + b'# unrelated\r\n[mcp_servers.other]\r\ncommand = "other"\r\n'
+    result = update_config(before, exe, "simulate")
+    entry = parse(result)["mcp_servers"]["ai-control-bridge-windows"]
+    assert entry["command"] == exe.as_posix()
+    assert entry["cwd"] == exe.parent.as_posix()
+    assert entry["args"] == ["serve", "--max-hold-seconds", "10", "--dry-run"]
+    assert result.startswith(before)
+    assert b"\n" not in result.replace(b"\r\n", b"")
+    assert update_config(result, exe, "remove") == before
