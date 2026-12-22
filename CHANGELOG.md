@@ -2,6 +2,8 @@
 
 ## v0.1.0-alpha.3 (release candidate)
 
+- Localize Codex setup and per-session real-input consent in Turkish for Turkish locales; retain English otherwise.
+
 - Preserve UTF-8 BOM, Windows line endings, and unrelated entries when managing a local Codex connection.
 - Explain invalid UTF-8, malformed TOML, and oversized settings without exposing
   the contents or replacing the existing file.

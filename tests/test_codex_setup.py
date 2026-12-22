@@ -276,7 +276,9 @@ def test_setup_explains_unreadable_config_without_exposing_contents(
 
 
 def test_windows_unicode_install_path_round_trips():
-    exe = PureWindowsPath("C:/Users/Türkçe Kullanıcı/AppData/Local/Programs/AI Control Bridge/aicb.exe")
+    exe = PureWindowsPath(
+        "C:/Users/Türkçe Kullanıcı/AppData/Local/Programs/AI Control Bridge/aicb.exe",
+    )
     before = BOM_UTF8 + b'# unrelated\r\n[mcp_servers.other]\r\ncommand = "other"\r\n'
     result = update_config(before, exe, "simulate")
     entry = parse(result)["mcp_servers"]["ai-control-bridge-windows"]
@@ -286,3 +288,117 @@ def test_windows_unicode_install_path_round_trips():
     assert result.startswith(before)
     assert b"\n" not in result.replace(b"\r\n", b"")
     assert update_config(result, exe, "remove") == before
+
+
+@pytest.mark.parametrize(("language", "turkish"), [
+    ("tr_TR", True), ("Turkish_Turkey", True), ("tr-TR", True),
+    ("en_US", False), ("de_DE", False), (None, False),
+])
+def test_setup_language_matches_local_locale(monkeypatch, language, turkish):
+    from aicontrolbridge.codex_setup import _EN, _TR, _ui_text
+
+    monkeypatch.setattr("aicontrolbridge.codex_setup.locale.getlocale", lambda: (language, None))
+    messages = _ui_text()
+    assert messages is (_TR if turkish else _EN)
+    assert _EN.keys() == _TR.keys()
+    assert "10" in messages["consent"]
+    assert all(messages.values())
+
+
+def test_unknown_setup_locale_falls_back_to_english(monkeypatch):
+    from aicontrolbridge.codex_setup import _EN, _ui_text
+
+    def fail():
+        raise ValueError("Unknown locale")
+
+    monkeypatch.setattr("aicontrolbridge.codex_setup.locale.getlocale", fail)
+    assert _ui_text() is _EN
+
+
+@pytest.mark.parametrize("language", ["tr_TR", "en_US"])
+@pytest.mark.parametrize("approved", [False, True])
+def test_localized_consent_still_requires_explicit_yes(monkeypatch, language, approved):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from aicontrolbridge.codex_setup import _ui_text
+
+    monkeypatch.setattr("aicontrolbridge.codex_setup.locale.getlocale", lambda: (language, None))
+    monkeypatch.setattr("aicontrolbridge.codex_setup.sys.platform", "win32")
+    root = Mock()
+    prompt = Mock(return_value=approved)
+    messagebox = SimpleNamespace(askyesno=prompt, NO="no")
+    tk = SimpleNamespace(Tk=lambda: root, messagebox=messagebox, TclError=RuntimeError)
+    monkeypatch.setitem(sys.modules, "tkinter", tk)
+
+    assert confirm_real() is approved
+    prompt.assert_called_once_with(
+        "AI Control Bridge", _ui_text()["consent"], default="no", parent=root,
+    )
+    root.destroy.assert_called_once()
+
+
+@pytest.mark.parametrize(("choice", "approved", "expected"), [
+    (None, False, None),
+    ("simulation", False, "--dry-run"),
+    ("real", False, None),
+    ("real", True, "--confirm-real"),
+])
+def test_turkish_setup_buttons_keep_consent_and_config_isolated(
+    monkeypatch, tmp_path, choice, approved, expected,
+):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from aicontrolbridge.codex_setup import _TR, launch_setup
+
+    exe = tmp_path / "aicb.exe"
+    exe.touch()
+    settings = tmp_path / "codex"
+    settings.mkdir()
+    config = settings / "config.toml"
+    original = b'[mcp_servers.unrelated]\ncommand = "keep"\n'
+    config.write_bytes(original)
+    monkeypatch.setenv("CODEX_HOME", str(settings))
+    monkeypatch.setattr("aicontrolbridge.codex_setup.sys.platform", "win32")
+    monkeypatch.setattr("sys.frozen", True, raising=False)
+    monkeypatch.setattr("sys.executable", str(exe))
+    monkeypatch.setattr("aicontrolbridge.codex_setup.locale.getlocale", lambda: ("tr_TR", None))
+
+    buttons = {}
+    root = Mock()
+
+    def button(frame, *, text, command):
+        buttons[text] = command
+        return Mock()
+
+    def mainloop():
+        assert set(buttons) == {_TR[key] for key in ("simulation", "real", "remove")}
+        if choice:
+            buttons[_TR[choice]]()
+
+    root.mainloop.side_effect = mainloop
+    prompt = Mock(return_value=approved)
+    messagebox = SimpleNamespace(askyesno=prompt, NO="no", showinfo=Mock(), showerror=Mock())
+    ttk = SimpleNamespace(Frame=Mock(), Label=Mock(), Button=button)
+    tk = SimpleNamespace(Tk=lambda: root, messagebox=messagebox, ttk=ttk)
+    monkeypatch.setitem(sys.modules, "tkinter", tk)
+
+    launch_setup()
+
+    if choice == "real":
+        prompt.assert_called_once_with(
+            _TR["enable_title"], _TR["enable"], default="no", parent=root,
+        )
+    else:
+        prompt.assert_not_called()
+    if expected is None:
+        assert config.read_bytes() == original
+        assert list(settings.iterdir()) == [config]
+    else:
+        servers = parse(config.read_bytes())["mcp_servers"]
+        assert servers["unrelated"] == {"command": "keep"}
+        assert servers["ai-control-bridge-windows"]["args"][-1] == expected
+        assert list(settings.glob("config.toml.bridge-backup-*"))

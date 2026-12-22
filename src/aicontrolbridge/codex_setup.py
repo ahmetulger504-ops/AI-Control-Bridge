@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import locale
 import os
 import stat
 import sys
@@ -154,6 +155,64 @@ def save_config(path: Path, exe: Path, mode: str) -> bool:
     return True
 
 
+# Keep the consent wording and setup choices in sync across languages.
+_EN = {
+    "title": "AI Control Bridge | Codex Setup",
+    "intro": (
+        "Add local keyboard tools to Codex. Simulation is the safe default.\n"
+        "Real keyboard input requires your approval each time Codex starts the server."
+    ),
+    "simulation": "Connect to Codex (simulation)",
+    "real": "Connect with real-key approval prompts",
+    "remove": "Remove this Codex connection",
+    "enable_title": "Enable keyboard approval prompts?",
+    "enable": (
+        "Codex may ask to hold real keys for up to 10 seconds per hold. "
+        "You must approve the local prompt before real input is available. Continue?"
+    ),
+    "consent": (
+        "Allow Codex to send real keyboard input in this session?\n\n"
+        "This affects the active window. Use only a non-sensitive window. "
+        "Individual holds are limited to 10 seconds. "
+        "If unsure, choose No (simulation)."
+    ),
+    "error": "Could not safely update Codex settings. No change was applied.",
+    "restart": "Restart Codex to apply the change.",
+}
+
+_TR = {
+    "title": "AI Control Bridge | Codex Kurulumu",
+    "intro": (
+        "Codex'e yerel klavye araçlarını ekle. Güvenli varsayılan simülasyondur.\n"
+        "Gerçek klavye girişi için Codex sunucuyu her başlattığında onayın gerekir."
+    ),
+    "simulation": "Codex'e bağlan (simülasyon)",
+    "real": "Gerçek tuş girişi için onay sor",
+    "remove": "Bu Codex bağlantısını kaldır",
+    "enable_title": "Klavye girişi için onay sorulsun mu?",
+    "enable": (
+        "Codex gerçek tuşları en fazla 10 saniye basılı tutmayı isteyebilir. "
+        "Gerçek giriş kullanılmadan önce yerel onay vermen gerekir. Devam edilsin mi?"
+    ),
+    "consent": (
+        "Codex'in bu oturumda gerçek klavye girişi göndermesine izin verilsin mi?\n\n"
+        "Bu işlem etkin pencereyi etkiler. Yalnızca hassas olmayan bir pencere kullan. "
+        "Her tuş tutma işlemi en fazla 10 saniye sürer. "
+        "Emin değilsen Hayır'ı seç (simülasyon)."
+    ),
+    "error": "Codex ayarları güvenle güncellenemedi. Değişiklik uygulanmadı.",
+    "restart": "Değişikliği uygulamak için Codex'i yeniden başlat.",
+}
+
+
+def _ui_text() -> dict[str, str]:
+    try:
+        language = (locale.getlocale()[0] or "").partition("_")[0].partition("-")[0]
+    except (ValueError, TypeError):
+        language = ""
+    return _TR if language.lower() in {"tr", "turkish"} else _EN
+
+
 def confirm_real() -> bool:
     """Require fresh local permission before a bundled real-input server starts."""
     if sys.platform != "win32":
@@ -161,6 +220,7 @@ def confirm_real() -> bool:
     import tkinter as tk
     from tkinter import messagebox
 
+    messages = _ui_text()
     try:
         root = tk.Tk()
         root.withdraw()
@@ -168,10 +228,7 @@ def confirm_real() -> bool:
         try:
             return bool(messagebox.askyesno(
                 "AI Control Bridge",
-                "Allow Codex to send real keyboard input in this session?\n\n"
-                "This affects the active window. Use only a non-sensitive window. "
-                "Individual holds are limited to 10 seconds. "
-                "If unsure, choose No (simulation).",
+                messages["consent"],
                 default=messagebox.NO, parent=root,
             ))
         finally:
@@ -190,21 +247,20 @@ def launch_setup() -> None:
     exe = Path(sys.executable).resolve(strict=True)
     path = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "config.toml"
     root = tk.Tk()
-    root.title("AI Control Bridge | Codex Setup")
+    messages = _ui_text()
+    root.title(messages["title"])
     frame = ttk.Frame(root, padding=20)
     frame.pack()
     ttk.Label(
         frame,
-        text="Add local keyboard tools to Codex. Simulation is the safe default.\n"
-        "Real keyboard input requires your approval each time Codex starts the server.",
+        text=messages["intro"],
         justify="left",
     ).pack(anchor="w", pady=(0, 12))
 
     def apply(mode: str) -> None:
         if mode == "real" and not messagebox.askyesno(
-            "Enable keyboard approval prompts?",
-            "Codex may ask to hold real keys for up to 10 seconds per hold. "
-            "You must approve the local prompt before real input is available. Continue?",
+            messages["enable_title"],
+            messages["enable"],
             default=messagebox.NO, parent=root,
         ):
             return
@@ -212,17 +268,18 @@ def launch_setup() -> None:
             save_config(path, exe, mode)
         except (OSError, ValueError) as exc:
             # TOML errors and OS exceptions can contain unrelated config or user paths.
-            message = (str(exc) if type(exc) is ValueError
-                       else "Could not safely update Codex settings. No change was applied.")
-            messagebox.showerror("Codex Setup", message, parent=root)
+            message = messages["error"]
+            if type(exc) is ValueError:
+                message += "\n\n" + str(exc)
+            messagebox.showerror(messages["title"], message, parent=root)
             return
-        messagebox.showinfo("Codex Setup", "Restart Codex to apply the change.", parent=root)
+        messagebox.showinfo(messages["title"], messages["restart"], parent=root)
         root.destroy()
 
-    ttk.Button(frame, text="Connect to Codex (simulation)",
+    ttk.Button(frame, text=messages["simulation"],
                command=lambda: apply("simulate")).pack(fill="x")
-    ttk.Button(frame, text="Connect with real-key approval prompts",
+    ttk.Button(frame, text=messages["real"],
                command=lambda: apply("real")).pack(fill="x", pady=5)
-    ttk.Button(frame, text="Remove this Codex connection",
+    ttk.Button(frame, text=messages["remove"],
                command=lambda: apply("remove")).pack(fill="x")
     root.mainloop()

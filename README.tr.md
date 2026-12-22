@@ -16,10 +16,10 @@ AI Control Bridge, MCP destekli yapay zekâların Windows masaüstünde klavye v
 Yerel Codex ile denemek için kaynak kodu ZIP’i yerine kurulum dosyasını indir. Python, PowerShell, yönetici hesabı veya herkese açık sunucu gerekmez.
 
 1. Kurucuyu çalıştır. **Başlat → AI Control Bridge → Connect to Codex** yolunu izle.
-2. **Connect to Codex (simulation)** seçeneğine tıkla, sonra Codex’i kapatıp yeniden aç.
+2. **Codex’e bağlan (simülasyon)** veya İngilizce arayüzde **Connect to Codex (simulation)** seçeneğine tıkla, sonra Codex’i kapatıp yeniden aç.
 3. Codex’ten `ai-control-bridge-windows` aracının `get_status` komutunu çalıştırmasını iste. Yanıtta `RecordingBackend` görünürse simülasyon hazırdır; Windows’a gerçek tuş gönderilmez.
 
-Kurucu imzasızdır. Windows veya kurum güvenlik engellerini aşma. Gerçek giriş ayrı bir seçenektir, her sunucu açılışında yerel onay ister ve oyun uyumluluğu doğrulanmamıştır. Kaldırmadan önce **Connect to Codex → Remove this Codex connection** ile bağlantıyı kaldır.
+Kurucu imzasızdır. Windows veya kurum güvenlik engellerini aşma. Gerçek giriş ayrı bir seçenektir, her sunucu açılışında yerel onay ister ve oyun uyumluluğu doğrulanmamıştır. Kaldırmadan önce **Connect to Codex → Bu Codex bağlantısını kaldır** (İngilizce: **Remove this Codex connection**) ile bağlantıyı kaldır.
 
 ## Kontrol Laboratuvarı (yalnızca simülasyon)
 
