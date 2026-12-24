@@ -202,12 +202,13 @@ def test_nonregular_config_is_not_replaced(tmp_path, kind):
             path.symlink_to(target)
         except OSError:
             pytest.skip("This runner cannot create symlinks.")
+        original_link = path.readlink()
     with pytest.raises(ValueError, match="must be a regular file"):
         save_config(path, Path("/apps/aicb.exe"), "simulate")
     if kind == "directory":
         assert path.is_dir() and not path.is_symlink()
     else:
-        assert path.is_symlink() and path.readlink() == target
+        assert path.is_symlink() and path.readlink() == original_link
         if kind == "link":
             assert target.read_bytes() == b'# managed settings\n'
         else:
@@ -226,6 +227,7 @@ def test_concurrent_replacement_by_link_is_preserved(tmp_path, monkeypatch):
         prepared_link.symlink_to(target)
     except OSError:
         pytest.skip("This runner cannot create symlinks.")
+    original_link = prepared_link.readlink()
     fsync = os.fsync
 
     def replace_config_with_link(fd):
@@ -235,7 +237,7 @@ def test_concurrent_replacement_by_link_is_preserved(tmp_path, monkeypatch):
     monkeypatch.setattr("aicontrolbridge.codex_setup.os.fsync", replace_config_with_link)
     with pytest.raises(ValueError, match="must be a regular file"):
         save_config(path, Path("/apps/aicb.exe"), "simulate")
-    assert path.is_symlink() and path.readlink() == target
+    assert path.is_symlink() and path.readlink() == original_link
     assert target.read_bytes() == original
     assert not list(tmp_path.glob(".bridge-*"))
 
